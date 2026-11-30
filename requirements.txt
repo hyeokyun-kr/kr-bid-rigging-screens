@@ -1,0 +1,2 @@
+# The collector and the screens use only the Python standard library. Tests need pytest.
+pytest>=7

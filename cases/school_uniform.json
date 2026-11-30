@@ -1,0 +1,196 @@
+{
+ "keyword": "교복",
+ "market": "School uniforms bought by schools through KONEPS (학교주관구매 입찰)",
+ "as_of": "2026-11-30",
+ "how_to_read": [
+  "Each case is a KFTC decision on bid rigging in school-uniform tenders. Region rules are matched against the buyer (dminsttNm), the notice agency (ntceInsttNm) and the notice name (bidNtceNm); buyer_code_prefixes against the first three digits of dminsttCd.",
+  "from/to are compared with the opening date (opengDt) of each tender. The decisions date the conduct by bid date, so a tender opened a few days after the last bid can fall outside.",
+  "A tender inside a case region and period counts as a case tender only when at least two bids come from names that match the respondents listed here (names as printed in the public decision; 'match' overrides the name used for matching).",
+  "This is a region-and-period label, not a finding that a given tender was rigged. The decisions list the rigged tenders themselves; mapping those lists to KONEPS notice numbers is the next step."
+ ],
+ "cases": [
+  {
+   "decision": "의결2026-043",
+   "decided": "2026-03-17",
+   "title": "광주광역시 소재 136개 중·고등학교 발주 교복구매 입찰 관련 27개 사업자의 부당한 공동행위에 대한 건",
+   "region": "Gwangju",
+   "from": "2020-11-01",
+   "to": "2023-02-21",
+   "period_basis": "Bid dates 2020-11-01 to 2023-02-21, 260 tenders (decision, para. 46).",
+   "match": {
+    "buyer_code_prefixes": [
+     "738",
+     "739",
+     "740"
+    ]
+   },
+   "notes": "Gwangju schools now appear under the merged 전남광주통합특별시교육청. Codes 738-740 are the Gwangju east and west district offices, which cover middle schools: 555 of the 562 Gwangju tenders downloaded on 2026-11-26 are middle schools. Most high schools sit directly under the merged office (code 714), which mixes Gwangju and Jeonnam and is excluded below, so high schools named in the decision (for example 대광여고) are not labelled.",
+   "respondents": [
+    "엘리트학생복 광주서구점",
+    "엘리트학생복남구점",
+    "엘리트 서방봉선점",
+    "엘리트오치점",
+    "옥스포드 광주점",
+    "엘리트 운암점",
+    "엘리트 수완점",
+    "아이비클럽 봉선점",
+    "아이비클럽백운점",
+    "아이비클럽 운암,북구점",
+    "스마트 북구점",
+    "스마트학생복남구점",
+    "유한회사 위드스마트",
+    "주식회사 동양유통",
+    "스쿨룩스 서구,운암점",
+    "스쿨룩스 신창,봉선점",
+    "김ㅇㅇ[스쿨룩스문흥점(영어패럴) 대표]",
+    "세인트 학생복",
+    "정ㅇㅇ[정성어페럴(세인트) 대표]",
+    "김ㅇㅇ[착한학생복(상록수) 대표]",
+    "조ㅇㅇ[e착한학생복 본점(구.엘리트하남점) 대표]",
+    "이ㅇㅇ[런던베이직(북구점) 대표]",
+    "배추네 쌈밥",
+    "김ㅇㅇ[P.L(파크랜드)스쿨웨어광주점 대표]",
+    "김ㅇㅇ[메이클럽(프로보노) 대표]",
+    "형제라사",
+    "이ㅇㅇ[남도어패럴(프로보노) 대표]"
+   ]
+  },
+  {
+   "decision": "의결2025-106",
+   "decided": "2025-05-22",
+   "title": "구미지역 6개 교복판매사업자의 부당한 공동행위에 대한 건",
+   "region": "Gumi",
+   "from": "2019-07-01",
+   "to": "2023-12-22",
+   "period_basis": "From about July 2019 to 2023-12-22, 48 schools in Gumi, Gimcheon and Chilgok (decision, para. 14).",
+   "match": {
+    "patterns": [
+     "구미"
+    ],
+    "exclude_patterns": [
+     "성남"
+    ]
+   },
+   "notes": "구미 is also a neighbourhood of Seongnam (Gyeonggi), whose 분당구미중학교 matched the plain rule (8 tenders downloaded), so Seongnam buyers are left out. Schools in Gimcheon and Chilgok whose names do not contain 구미 are kept out of the comparison group below.",
+   "respondents": [
+    "주식회사 스쿨룩스 구미점",
+    "아이비클럽 구미점",
+    "엘리트학생복 구미점",
+    "스마트학생복 구미지점",
+    "쎈텐학생복 구미점",
+    "세인트학생복 구미점"
+   ]
+  },
+  {
+   "decision": "의결2026-197",
+   "decided": "2026-09-28",
+   "title": "아이비클럽울산남구점 및 스마트 남구점의 부당한 공동행위에 대한 건",
+   "region": "Ulsan Nam-gu",
+   "from": "2022-09-22",
+   "to": "2024-11-04",
+   "period_basis": "From about 2022-09-22 to 2024-11-04, 6 tenders (decision, para. 2).",
+   "match": {
+    "patterns": [
+     "울산.*남구|남구.*울산"
+    ]
+   },
+   "notes": "KONEPS buyer names do not show the district, so this rule matches no tender. All Ulsan tenders are kept out of the comparison group below until the 6 tenders are mapped.",
+   "respondents": [
+    "아이비클럽울산남구점",
+    "스마트 남구점"
+   ]
+  },
+  {
+   "decision": "의결2026-205",
+   "decided": "2026-10-01",
+   "title": "영천지역 2개 교복 판매사업자의 부당한 공동행위에 대한 건",
+   "region": "Yeongcheon",
+   "from": "2018-10-31",
+   "to": "2025-12-17",
+   "period_basis": "29 tenders at 4 schools from 2018-10-31 to 2025-12-17 (decision, facts para. 1); the decision dates the end of the conduct to the last bid, 2025-12-15.",
+   "match": {
+    "patterns": [
+     "영천"
+    ]
+   },
+   "notes": "Gwangju has a school named 영천중학교; it is matched by the Gwangju rule first.",
+   "respondents": [
+    "스마트 영천점",
+    {
+     "name": "OOO·OOO(엘리트(신) 영천점 대표)",
+     "match": "엘리트 영천점"
+    }
+   ]
+  },
+  {
+   "decision": "의결2026-204",
+   "decided": "2026-10-01",
+   "title": "용인시 처인구 소재 7개 중고등학교 발주 교복 학교주관구매 입찰 관련 4개 사업자의 부당한 공동행위에 대한 건",
+   "region": "Yongin",
+   "from": "2022-09-01",
+   "to": "2025-10-17",
+   "period_basis": "Three agreements, start and end per respondent in tables 36-38: single tenders on 2022-09-01/02 and 2022-10-21, then 2023-08-28 to 2025-10-17.",
+   "match": {
+    "patterns": [
+     "용인"
+    ]
+   },
+   "notes": "The case covers schools in Cheoin-gu; the rule takes all of Yongin, which also covers 의결2026-196 (one school in Yongin). The single from/to span includes a gap between the second and third agreements (2022-10-22 to 2023-08-27). 스마트 and 아이비클럽 are brand names and will match any store of the brand; check names against KONEPS bidders once Yongin bids are downloaded (not yet).",
+   "respondents": [
+    "ㅇㅇㅇ(스마트학생복 대표)",
+    "ㅇㅇㅇ, ㅇㅇㅇ(쎈텐학생복 용인신갈점 공동대표)",
+    "ㅇㅇㅇ, ㅇㅇㅇ(아이비클럽 공동대표)",
+    "ㅇㅇㅇ(엘리트학생복 용인점 대표)"
+   ]
+  }
+ ],
+ "exclude_from_control": [
+  {
+   "id": "gwangju-jeonnam-mixed",
+   "reason": "Schools under the merged Gwangju-Jeonnam office (code 714) and names that still say 광주 but were not matched by code.",
+   "buyer_code_prefixes": [
+    "714"
+   ],
+   "patterns": [
+    "광주광역시",
+    "전남광주통합특별시광주"
+   ]
+  },
+  {
+   "id": "ulsan",
+   "decision": "의결2026-197",
+   "reason": "Ulsan Nam-gu case: district not visible in buyer names.",
+   "patterns": [
+    "울산"
+   ]
+  },
+  {
+   "id": "gimcheon-chilgok",
+   "decision": "의결2025-106",
+   "reason": "The Gumi case also covers Gimcheon and Chilgok schools.",
+   "patterns": [
+    "김천",
+    "칠곡"
+   ]
+  },
+  {
+   "id": "guri",
+   "decision": "약식2025-022",
+   "reason": "Guri case, 2023-08-29 to 2023-09-13 (also catches the Guri-Namyangju district office).",
+   "patterns": [
+    "구리"
+   ]
+  },
+  {
+   "id": "capital-area-4-schools",
+   "decision": "의결2022-130",
+   "reason": "Four schools in the capital area (수택고, 태랑중, 남양주다산중, 진건중), August 2019 to September 2020.",
+   "patterns": [
+    "수택고",
+    "태랑중",
+    "남양주다산중|다산중학교",
+    "진건중"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kr-bid-rigging-screens"
+version = "0.1.0"
+description = "Bid-rigging screens on Korean public procurement (KONEPS) bids, checked against KFTC cartel decisions"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+bidscreens = "bidscreens.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/hyeokyun-kr/kr-bid-rigging-screens"
+
+[tool.setuptools]
+packages = ["bidscreens"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
