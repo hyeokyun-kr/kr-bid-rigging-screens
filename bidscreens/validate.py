@@ -1,18 +1,25 @@
 """Label tenders with KFTC cartel cases and measure how well each screen separates them.
 
 A case file (see ``cases/school_uniform.json``) lists, for each KFTC decision, the region rule,
-the period in which the decision found bid rigging, and the respondents' names. Every tender gets:
+the period in which the decision found bid rigging, the respondents' names and, where the decision
+lists the rigged tenders, their KONEPS keys. Every tender gets:
 
 - ``region`` / ``case``: the first case whose region rule matches the buyer or notice name
 - ``period``: ``in`` if the opening date is inside that case's period, else ``before`` or ``after``
 - ``excluded``: set when the tender matches an ``exclude_from_control`` rule (regions that cannot be
-  told apart, or other cases); such tenders are never used as comparison tenders
+  told apart, or other cases), or ``notice-name`` when the notice name does not match the case
+  file's ``notice_name_must_match`` (a keyword search also returns notices outside the market);
+  such tenders are never used as comparison tenders
 - ``respondents_bidding``: how many bids came from names that match a respondent of that case
+- ``case_tender``: 1 for a case tender. A case with a ``tenders`` list: the tender is inside the
+  period and its key is on the list. A case without one: the tender is inside the period and at
+  least two respondents bid.
 
 Comparisons, each as AUC per screen with a 95% DeLong interval (``screens.auc_ci``):
 
-1. Case tenders (period ``in`` and at least two respondents bidding) against tenders from regions
-   with no case, opened in the same calendar years.
+1. Case tenders against tenders from regions with no case, opened in the same calendar years:
+   all cases together, each case alone (against the years of its own case tenders), all cases but
+   one, and tenders with exactly two valid bids or with three or more.
 2. Within each case region, all tenders opened inside the period against those opened outside it,
    and separately against those opened before and after it (no respondent condition).
 """
@@ -27,7 +34,7 @@ from . import config
 from .screens import EXPECTED, SCREENS, auc_ci, median, screens
 
 COLUMNS = ["key", "opening_date", "buyer", "title", "participants", "region", "case", "period", "excluded",
-           "respondents_bidding"] + SCREENS
+           "respondents_bidding", "case_tender"] + SCREENS
 OUTSIDE = ("before", "after")
 
 
@@ -87,6 +94,9 @@ def _hit(rule, text, code):
 
 
 def label(cases, notice):
+    must = cases.get("notice_name_must_match")
+    if must and not re.search(must, notice.get("bidNtceNm") or ""):
+        return {"region": "", "case": "", "period": "", "excluded": "notice-name"}
     text = _text(notice)
     code = str(notice.get("dminsttCd") or "")[:3]
     day = (notice.get("opengDt") or "")[:10]
@@ -100,17 +110,47 @@ def label(cases, notice):
     return {"region": "", "case": "", "period": "", "excluded": ""}
 
 
+def tender_lists(cases):
+    """Region -> set of KONEPS keys, for cases that list their tenders."""
+    return {c["region"]: set(c["tenders"]) for c in cases.get("cases", []) if "tenders" in c}
+
+
+def is_case_tender(row, lists):
+    if not row["region"] or row["period"] != "in":
+        return 0
+    if row["region"] in lists:
+        return int(row["key"] in lists[row["region"]])
+    return int((row["respondents_bidding"] or 0) >= 2)
+
+
 def build_rows(records, cases, strict=False):
     names = {c["decision"]: match_names(c) for c in cases.get("cases", [])}
+    lists = tender_lists(cases)
     rows = []
     for x in records:
         nt = x["notice"]
         lab = label(cases, nt)
         rb = respondents_bidding(names[lab["case"]], x["bids"], strict) if lab["case"] else ""
-        rows.append({"key": x["_key"], "opening_date": (nt.get("opengDt") or "")[:10], "buyer": nt.get("dminsttNm", ""),
-                     "title": nt.get("bidNtceNm", ""), "participants": nt.get("prtcptCnum"), **lab,
-                     "respondents_bidding": rb, **screens(x["bids"])})
+        row = {"key": x["_key"], "opening_date": (nt.get("opengDt") or "")[:10], "buyer": nt.get("dminsttNm", ""),
+               "title": nt.get("bidNtceNm", ""), "participants": nt.get("prtcptCnum"), **lab,
+               "respondents_bidding": rb, **screens(x["bids"])}
+        row["case_tender"] = is_case_tender(row, lists)
+        rows.append(row)
     return rows
+
+
+def list_problems(rows, cases):
+    """Listed keys that are missing from the data or not labelled inside their case's region and period."""
+    by_key = {r["key"]: r for r in rows}
+    out = []
+    for reg, keys in tender_lists(cases).items():
+        for k in sorted(keys):
+            r = by_key.get(k)
+            if r is None:
+                out.append(f"{reg}: {k} not in the data")
+            elif r["region"] != reg or r["period"] != "in":
+                out.append(f"{reg}: {k} labelled region={r['region'] or '-'} period={r['period'] or '-'}")
+    return out
 
 
 def _table(pos, neg):
@@ -131,10 +171,29 @@ def _table(pos, neg):
     return out
 
 
+def _years(rows):
+    return {r["opening_date"][:4] for r in rows}
+
+
 def compare(rows):
-    cartel = [r for r in rows if r["period"] == "in" and (r["respondents_bidding"] or 0) >= 2]
-    years = sorted({r["opening_date"][:4] for r in cartel})
+    cartel = [r for r in rows if r["case_tender"]]
+    years = sorted(_years(cartel))
     control = [r for r in rows if not r["region"] and not r["excluded"] and r["opening_date"][:4] in years]
+    by_case = []
+    for reg in dict.fromkeys(r["region"] for r in cartel):
+        mine = [r for r in cartel if r["region"] == reg]
+        yrs = _years(mine)
+        ctrl = [r for r in control if r["opening_date"][:4] in yrs]
+        rest = [r for r in cartel if r["region"] != reg]
+        by_case.append({"region": reg, "case": mine[0]["case"], "case_tenders": len(mine), "control_tenders": len(ctrl),
+                        "years": sorted(yrs), "table": _table(mine, ctrl),
+                        "others_case_tenders": len(rest), "table_without": _table(rest, control)})
+    two = lambda rs: [r for r in rs if r["n"] == 2]
+    more = lambda rs: [r for r in rs if (r["n"] or 0) >= 3]
+    by_bids = [{"bids": "2", "case_tenders": len(two(cartel)), "control_tenders": len(two(control)),
+                "table": _table(two(cartel), two(control))},
+               {"bids": "3+", "case_tenders": len(more(cartel)), "control_tenders": len(more(control)),
+                "table": _table(more(cartel), more(control))}]
     regions = []
     for reg in dict.fromkeys(r["region"] for r in rows if r["region"]):
         mine = [r for r in rows if r["region"] == reg]
@@ -149,7 +208,8 @@ def compare(rows):
                         "table_before": _table(inside, before), "table_after": _table(inside, after)})
     return {"tenders": len(rows), "case_tenders": len(cartel), "control_tenders": len(control),
             "years": years, "excluded": sum(1 for r in rows if r["excluded"]),
-            "other_regions": _table(cartel, control), "regions": regions}
+            "other_regions": _table(cartel, control), "by_case": by_case, "by_valid_bids": by_bids,
+            "regions": regions}
 
 
 def _f(x):
@@ -178,14 +238,27 @@ def report_md(res, kw, command, today):
     lines = [f"# Screen separation: {kw}", "",
              f"Generated {today} by `{command}`.", "",
              f"- Tenders with every bidder's bid: {res['tenders']}",
-             f"- Case tenders (inside a case region and period, at least two respondents bidding): {res['case_tenders']}",
+             f"- Case tenders (cases with a tender list: the listed tenders; other cases: inside the region and period "
+             f"with at least two respondents bidding): {res['case_tenders']}",
              f"- Comparison tenders (regions with no case, same years {', '.join(res['years']) or '-'}): {res['control_tenders']}",
              f"- Tenders kept out of the comparison group by `exclude_from_control`: {res['excluded']}",
              "- AUC: probability that a value from the first group is larger than one from the second (ties count half). "
              "0.5 = no separation. 'AUC in expected direction' is 1 - AUC for screens expected to be lower under collusion; "
-             "the interval is a 95% DeLong interval.", "",
-             "## 1. Case tenders against other regions", ""]
+             "the interval is a 95% DeLong interval.", ""]
+    if res.get("list_problems"):
+        lines += ["Listed tenders not used:", ""] + [f"- {p}" for p in res["list_problems"]] + [""]
+    lines += ["## 1. Case tenders against other regions", ""]
     lines += _md_table(res["other_regions"], "case", "other")
+    for c in res.get("by_case", []):
+        lines += ["", f"### {c['region']} ({c['case']}): {c['case_tenders']} case tenders against {c['control_tenders']} "
+                      f"comparison tenders of the same years ({', '.join(c['years'])})", ""]
+        lines += _md_table(c["table"], "case", "other")
+        lines += ["", f"All case tenders except {c['region']} ({c['others_case_tenders']}) against all comparison tenders:", ""]
+        lines += _md_table(c["table_without"], "case", "other")
+    for b in res.get("by_valid_bids", []):
+        lines += ["", f"### Tenders with {'exactly two' if b['bids'] == '2' else 'three or more'} valid bids: "
+                      f"{b['case_tenders']} case against {b['control_tenders']} comparison tenders", ""]
+        lines += _md_table(b["table"], "case", "other")
     lines += ["", "## 2. Same region: inside the case period against outside, before and after", ""]
     for reg in res["regions"]:
         lines += [f"### {reg['region']} ({reg['case']}): {reg['tenders_in']} inside, {reg['tenders_before']} before, "
@@ -206,6 +279,7 @@ def run(kw, cases_path, data, out, strict=False, today=None):
     cases = load_cases(cases_path)
     rows = build_rows(read_records(Path(data) / kw / "bids.jsonl"), cases, strict)
     res = compare(rows)
+    res["list_problems"] = list_problems(rows, cases)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     with (out / "screens.csv").open("w", encoding="utf-8-sig", newline="") as f:

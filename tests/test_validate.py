@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from bidscreens.validate import build_rows, compare, label, load_cases, match_names, norm, respondents_bidding
+from bidscreens.validate import (build_rows, compare, label, list_problems, load_cases, match_names, norm,
+                                 respondents_bidding)
 
 CASES = {
     "cases": [
@@ -81,6 +82,7 @@ def test_build_rows_and_compare():
     assert by["A1"]["respondents_bidding"] == 2 and by["A3"]["respondents_bidding"] == 1
     assert by["C1"]["respondents_bidding"] == ""
     assert by["A1"]["win_rate"] == 99.0 and by["A1"]["n"] == 2
+    assert [k for k in by if by[k]["case_tender"]] == ["A1", "A2"]
 
     res = compare(rows)
     assert res["case_tenders"] == 2            # A1, A2
@@ -123,14 +125,73 @@ def test_shipped_case_file_rules():
     lab = lambda buyer, day="2021-03-01", code="0000000": label(cases, notice(buyer, day, code))
     # Gwangju is matched by buyer code first, so Gwangju's own 영천중학교 is not Yeongcheon
     assert lab("전남광주통합특별시교육청 전남광주통합특별시광주서부교육지원청 영천중학교", code="7401234")["region"] == "Gwangju"
-    assert lab("경상북도영천교육청 영천중학교")["region"] == "Yeongcheon"
+    assert lab("경상북도영천교육청 영천여자중학교")["region"] == "Yeongcheon"
+    assert lab("경상북도교육청 경북식품과학마이스터고등학교")["region"] == "Yeongcheon"      # joint tender, no 영천 in the name
+    assert lab("경상북도영천교육청 영천중학교")["excluded"] == "yeongcheon-rest"
     assert lab("경상북도구미교육청 도송중학교")["region"] == "Gumi"
+    assert lab("경상북도교육청 상모고등학교")["region"] == "Gumi"                           # one of the 48 schools
     assert lab("경기도교육청 경기도성남교육지원청 분당구미중학교") == {"region": "", "case": "", "period": "", "excluded": ""}
-    assert lab("울산광역시교육청 울산광역시강남교육청 신정중학교")["excluded"] == "ulsan"
+    assert lab("울산광역시교육청 울산광역시강남교육청 신정중학교", day="2022-09-30")["region"] == "Ulsan 2022"
+    assert lab("울산광역시교육청 울산광역시강남교육청 울산여자고등학교", day="2024-10-31")["region"] == "Ulsan 2024"
+    assert lab("울산광역시교육청 울산광역시강남교육청 학성중학교")["excluded"] == "ulsan"
+    assert lab("경기도교육청 경기도용인교육지원청 신갈중학교")["excluded"] == "yongin-rest"
+    assert lab("경기도교육청 양지고등학교")["excluded"] == ""                                # Ansan, not Yongin
+    assert lab("경상북도교육청 석적고등학교")["excluded"] == "gimcheon-chilgok"
     assert lab("경기도교육청 구리여자고등학교")["excluded"] == "guri"
     assert lab("경상북도교육청 김천중앙고등학교")["excluded"] == "gimcheon-chilgok"
     assert lab("전남광주통합특별시교육청 광주고등학교", code="7141234")["excluded"] == "gwangju-jeonnam-mixed"
     assert lab("경기도용인교육지원청 포곡중학교", day="2024-08-20")["period"] == "in"
+    corridor = dict(notice("황상초등학교", "2021-03-01"), bidNtceNm="황상초 학교 복도바닥 공사")
+    assert label(cases, corridor)["excluded"] == "notice-name"
+    assert all("tenders" in c for c in cases["cases"] if c["region"] not in ("Gwangju", "Gumi"))
+    for c in cases["cases"]:
+        assert all(c["from"] <= k[:4] + "-12-31" for k in c.get("tenders", []) if k[:2].isdigit())
     by = {c["decision"]: match_names(c) for c in cases["cases"]}
     assert respondents_bidding(by["의결2026-205"], [{"prcbdrNm": "엘리트 영천점(신)"}, {"prcbdrNm": "스마트영천점"}]) == 2
     assert by["의결2026-204"] == ["스마트", "쎈텐용인신갈점", "아이비클럽", "엘리트용인점"]   # 공동대표 handled
+
+
+LISTED = {
+    "notice_name_must_match": "교복",
+    "cases": [
+        {"decision": "D-1", "region": "Alpha", "from": "2021-01-01", "to": "2021-12-31",
+         "match": {"patterns": ["알파"]}, "respondents": ["가나다 알파점", "OOO(라마바학생복 알파점 대표)"],
+         "tenders": ["A1", "A3", "A4", "ZZ"]},
+        {"decision": "D-3", "region": "Gamma", "from": "2021-01-01", "to": "2021-12-31",
+         "match": {"patterns": ["감마"]}, "respondents": ["하파타 감마점"]},
+    ],
+}
+
+
+def test_tender_list_overrides_respondent_rule():
+    rows = build_rows(records(), LISTED)
+    by = {r["key"]: r for r in rows}
+    # Alpha has a list: A1, A3 listed and inside; A2 inside with two respondents but not listed; A4 listed but before
+    # Gamma has no list: C1, C2 inside, but no bidder matches its respondent, so the rule gives no case tender
+    assert {k for k in by if by[k]["case_tender"]} == {"A1", "A3"}
+    assert by["A2"]["respondents_bidding"] == 2
+    assert (by["C1"]["region"], by["C1"]["period"], by["C1"]["respondents_bidding"]) == ("Gamma", "in", 0)
+    probs = list_problems(rows, LISTED)
+    assert probs == ["Alpha: A4 labelled region=Alpha period=before", "Alpha: ZZ not in the data"]
+
+
+def test_notice_name_filter():
+    n = notice("알파중학교", "2021-03-01")
+    assert label(LISTED, n)["region"] == "Alpha"
+    assert label(LISTED, dict(n, bidNtceNm="알파중학교 복도 공사")) == {"region": "", "case": "", "period": "",
+                                                                    "excluded": "notice-name"}
+
+
+def test_compare_by_case_and_by_valid_bids():
+    rec = records() + [{"_key": "C4", "notice": notice("감마중학교", "2021-08-01"), "bids": bids(91, "갑", "을", "병"),
+                        "total": 3}]
+    res = compare(build_rows(rec, CASES))
+    assert [c["region"] for c in res["by_case"]] == ["Alpha"]
+    a = res["by_case"][0]
+    assert (a["case_tenders"], a["control_tenders"], a["years"], a["others_case_tenders"]) == (2, 4, ["2021"], 0)
+    wr = {t["screen"]: t for t in a["table"]}["win_rate"]
+    assert wr["auc"] == pytest.approx(7 / 8)          # 99 and 97 against 96, 98, 94, 91
+    assert {t["screen"]: t for t in a["table_without"]}["win_rate"]["auc"] is None
+    two, more = res["by_valid_bids"]
+    assert (two["bids"], two["case_tenders"], two["control_tenders"]) == ("2", 2, 3)
+    assert (more["bids"], more["case_tenders"], more["control_tenders"]) == ("3+", 0, 1)
