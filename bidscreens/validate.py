@@ -1,11 +1,11 @@
 """Label tenders with KFTC cartel cases and measure how well each screen separates them.
 
 A case file (see ``cases/school_uniform.json``) lists, for each KFTC decision, the region rule,
-the period in which the decision found bid rigging, the respondents' names and, where the decision
+an analysis window for opening dates, the respondents' names and, where the decision
 lists the rigged tenders, their KONEPS keys. Every tender gets:
 
-- ``region`` / ``case``: the first case whose region rule matches the buyer or notice name
-- ``period``: ``in`` if the opening date is inside that case's period, else ``before`` or ``after``
+- ``region`` / ``case``: the first case whose region rule matches the buyer code or the joined buyer, agency and notice names
+- ``period``: ``in`` if the opening date is inside that case's period, else ``before`` or ``after``, or ``unknown`` for a missing date
 - ``excluded``: set when the tender matches an ``exclude_from_control`` rule (regions that cannot be
   told apart, or other cases), or ``notice-name`` when the notice name does not match the case
   file's ``notice_name_must_match`` (a keyword search also returns notices outside the market);
@@ -13,11 +13,12 @@ lists the rigged tenders, their KONEPS keys. Every tender gets:
 - ``respondents_bidding``: how many bids came from names that match a respondent of that case
 - ``case_tender``: 1 for a case tender. A case with a ``tenders`` list: the tender is inside the
   period and its key is on the list. A case without one: the tender is inside the period and at
-  least two respondents bid.
+  least two raw bid rows match respondent names (duplicates and disqualified rows count).
+- ``label_basis``: ``decision-list`` for a listed positive, ``case-rule`` for a name-rule positive, blank otherwise.
 
 Comparisons, each as AUC per screen with a 95% DeLong interval (``screens.auc_ci``):
 
-1. Case tenders against tenders from regions with no case, opened in the same calendar years:
+1. Case tenders against unassigned, non-excluded tenders from the union of positive opening years:
    all cases together, each case alone (against the years of its own case tenders), all cases but
    one, and tenders with exactly two valid bids or with three or more.
 2. Within each case region, all tenders opened inside the period against those opened outside it,
@@ -34,7 +35,7 @@ from . import config
 from .screens import EXPECTED, SCREENS, auc_ci, median, screens
 
 COLUMNS = ["key", "opening_date", "buyer", "title", "participants", "region", "case", "period", "excluded",
-           "respondents_bidding", "case_tender"] + SCREENS
+           "respondents_bidding", "case_tender"] + SCREENS + ["label_basis"]
 OUTSIDE = ("before", "after")
 
 
@@ -94,15 +95,23 @@ def _hit(rule, text, code):
 
 
 def label(cases, notice):
+    """Apply the title filter, then the first matching case in file order, then control exclusions."""
     must = cases.get("notice_name_must_match")
     if must and not re.search(must, notice.get("bidNtceNm") or ""):
         return {"region": "", "case": "", "period": "", "excluded": "notice-name"}
     text = _text(notice)
     code = str(notice.get("dminsttCd") or "")[:3]
-    day = (notice.get("opengDt") or "")[:10]
+    day = (notice.get("opengDt") or "").strip()[:10]
     for c in cases.get("cases", []):
         if _hit(c["match"], text, code):
-            period = "before" if day < c["from"] else "after" if day > c["to"] else "in"
+            if not day:
+                period = "unknown"
+            elif day < c["from"]:
+                period = "before"
+            elif day > c["to"]:
+                period = "after"
+            else:
+                period = "in"
             return {"region": c["region"], "case": c["decision"], "period": period, "excluded": ""}
     for e in cases.get("exclude_from_control", []):
         if _hit(e, text, code):
@@ -112,7 +121,16 @@ def label(cases, notice):
 
 def tender_lists(cases):
     """Region -> set of KONEPS keys, for cases that list their tenders."""
-    return {c["region"]: set(c["tenders"]) for c in cases.get("cases", []) if "tenders" in c}
+    seen = set()
+    lists = {}
+    for c in cases.get("cases", []):
+        region = c["region"]
+        if region in seen:
+            raise ValueError(f"Duplicate case region: {region}")
+        seen.add(region)
+        if "tenders" in c:
+            lists[region] = set(c["tenders"])
+    return lists
 
 
 def is_case_tender(row, lists):
@@ -124,17 +142,20 @@ def is_case_tender(row, lists):
 
 
 def build_rows(records, cases, strict=False):
-    names = {c["decision"]: match_names(c) for c in cases.get("cases", [])}
     lists = tender_lists(cases)
+    names = {c["region"]: match_names(c) for c in cases.get("cases", [])}
     rows = []
     for x in records:
         nt = x["notice"]
         lab = label(cases, nt)
-        rb = respondents_bidding(names[lab["case"]], x["bids"], strict) if lab["case"] else ""
-        row = {"key": x["_key"], "opening_date": (nt.get("opengDt") or "")[:10], "buyer": nt.get("dminsttNm", ""),
+        rb = respondents_bidding(names[lab["region"]], x["bids"], strict) if lab["region"] else ""
+        row = {"key": x["_key"], "opening_date": (nt.get("opengDt") or "").strip()[:10], "buyer": nt.get("dminsttNm", ""),
                "title": nt.get("bidNtceNm", ""), "participants": nt.get("prtcptCnum"), **lab,
                "respondents_bidding": rb, **screens(x["bids"])}
         row["case_tender"] = is_case_tender(row, lists)
+        row["label_basis"] = ""
+        if row["case_tender"]:
+            row["label_basis"] = "decision-list" if row["region"] in lists else "case-rule"
         rows.append(row)
     return rows
 
@@ -149,7 +170,8 @@ def list_problems(rows, cases):
             if r is None:
                 out.append(f"{reg}: {k} not in the data")
             elif r["region"] != reg or r["period"] != "in":
-                out.append(f"{reg}: {k} labelled region={r['region'] or '-'} period={r['period'] or '-'}")
+                out.append(f"{reg}: {k} labelled region={r['region'] or '-'} case={r['case'] or '-'} "
+                           f"period={r['period'] or '-'} excluded={r['excluded'] or '-'}")
     return out
 
 
@@ -208,6 +230,7 @@ def compare(rows):
                         "table_before": _table(inside, before), "table_after": _table(inside, after)})
     return {"tenders": len(rows), "case_tenders": len(cartel), "control_tenders": len(control),
             "years": years, "excluded": sum(1 for r in rows if r["excluded"]),
+            "notice_name_excluded": sum(r["excluded"] == "notice-name" for r in rows),
             "other_regions": _table(cartel, control), "by_case": by_case, "by_valid_bids": by_bids,
             "regions": regions}
 
@@ -235,13 +258,19 @@ def _md_table(table, a, b):
 
 
 def report_md(res, kw, command, today):
+    exclusion = f"- Excluded by the notice-name filter or `exclude_from_control`: {res['excluded']}"
+    if "notice_name_excluded" in res:
+        titles = res["notice_name_excluded"]
+        exclusion += f" ({titles} by notice name, {res['excluded'] - titles} by control rules)"
     lines = [f"# Screen separation: {kw}", "",
              f"Generated {today} by `{command}`.", "",
              f"- Tenders with every bidder's bid: {res['tenders']}",
-             f"- Case tenders (cases with a tender list: the listed tenders; other cases: inside the region and period "
-             f"with at least two respondents bidding): {res['case_tenders']}",
-             f"- Comparison tenders (regions with no case, same years {', '.join(res['years']) or '-'}): {res['control_tenders']}",
-             f"- Tenders kept out of the comparison group by `exclude_from_control`: {res['excluded']}",
+             f"- Positive labels: {res['case_tenders']}. After the title filter, the first matching region and its "
+             "inclusive opening-date window apply. A listed case requires its own listed key (`decision-list`); "
+             "a case without a list requires at least two raw bid rows matching respondent names (`case-rule`).",
+             f"- Comparison tenders (no case or exclusion rule matched, opening years {', '.join(res['years']) or '-'}): "
+             f"{res['control_tenders']}",
+             exclusion + ".",
              "- AUC: probability that a value from the first group is larger than one from the second (ties count half). "
              "0.5 = no separation. 'AUC in expected direction' is 1 - AUC for screens expected to be lower under collusion; "
              "the interval is a 95% DeLong interval.", ""]

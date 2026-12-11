@@ -1,11 +1,11 @@
 # Screen separation: 교복
 
-Generated 2026-12-04 by `bidscreens screens --kw 교복 --cases cases/school_uniform.json --out results/school_uniform`.
+Generated 2026-12-11 by `bidscreens screens --kw 교복 --cases cases/school_uniform.json --out results/school_uniform`.
 
 - Tenders with every bidder's bid: 2969
-- Case tenders (cases with a tender list: the listed tenders; other cases: inside the region and period with at least two respondents bidding): 350
-- Comparison tenders (regions with no case, same years 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025): 759
-- Tenders kept out of the comparison group by `exclude_from_control`: 1276
+- Positive labels: 350. After the title filter, the first matching region and its inclusive opening-date window apply. A listed case requires its own listed key (`decision-list`); a case without a list requires at least two raw bid rows matching respondent names (`case-rule`).
+- Comparison tenders (no case or exclusion rule matched, opening years 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025): 759
+- Excluded by the notice-name filter or `exclude_from_control`: 1276 (5 by notice name, 1271 by control rules).
 - AUC: probability that a value from the first group is larger than one from the second (ties count half). 0.5 = no separation. 'AUC in expected direction' is 1 - AUC for screens expected to be lower under collusion; the interval is a 95% DeLong interval.
 
 ## 1. Case tenders against other regions

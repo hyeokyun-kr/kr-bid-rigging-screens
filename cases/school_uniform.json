@@ -1,12 +1,12 @@
 {
  "keyword": "교복",
  "market": "School uniforms bought by schools through KONEPS (학교주관구매 입찰)",
- "as_of": "2026-12-04",
+ "as_of": "2026-12-11",
  "how_to_read": [
-  "Each case is a KFTC decision on bid rigging in school-uniform tenders. Region rules are matched against the buyer (dminsttNm), the notice agency (ntceInsttNm) and the notice name (bidNtceNm); buyer_code_prefixes against the first three digits of dminsttCd.",
-  "from/to are compared with the opening date (opengDt) of each tender. The decisions date the conduct by bid date, so each end date here is the opening date of the last case tender.",
-  "A tender inside a case region and period is a case tender when its key is in the case's tenders list: the tenders the decision lists, mapped to KONEPS keys by school, school year, bid dates and amounts. Cases without a list (Gwangju, Gumi) use a looser rule: at least two bids come from names that match the respondents listed here (names as printed in the public decision; 'match' overrides the name used for matching). For those two cases the label is a region-and-period label, not a finding that a given tender was rigged.",
-  "notice_name_must_match: the keyword search for 교복 also returns notices that are not about uniforms (for example 학교 복도바닥, a school corridor floor). Notices whose name does not match are left out of every comparison."
+  "Each entry is one analysis group with a unique region name. The Ulsan decision has two groups. The notice name must first pass notice_name_must_match. A nonmatch (for example 학교 복도바닥, a school corridor floor) stays in the CSV with excluded=notice-name and is omitted from every comparison.",
+  "Assign the first matching case in file order, even if a later case covers the opening date or lists the key. Match patterns against the joined buyer, notice agency and notice name (dminsttNm, ntceInsttNm, bidNtceNm). A buyer_code_prefixes match on the first three digits of dminsttCd suffices. Otherwise a text pattern must match and no exclude_patterns may match. Only unassigned rows are tested against exclude_from_control, in order.",
+  "Compare the opening date (opengDt) with the inclusive from/to analysis window of the assigned group. An undated row has period=unknown and is omitted from period comparisons. The period_basis gives the source for each boundary, which can be a bid, agreement or opening date.",
+  "Inside that group's window, a key in its tenders list gets label_basis=decision-list. The notes identify the decision tables and how their rows were matched to KONEPS. An explicit empty list gives zero positives. Only groups without a tenders field (Gwangju and Gumi) use case-rule: at least two raw bid rows must match respondent names. Repeated names and disqualified rows count. Names follow the public decision unless match supplies an alias. Case-rule is a proxy for tender-level involvement. Rows without a positive label have a blank label_basis."
  ],
  "notice_name_must_match": "교복|생활복|체육복|동복|하복",
  "cases": [
@@ -17,7 +17,7 @@
    "region": "Gwangju",
    "from": "2020-11-01",
    "to": "2023-02-21",
-   "period_basis": "Bid dates 2020-11-01 to 2023-02-21, 260 tenders (decision, para. 46).",
+   "period_basis": "The endpoints are the bid dates in p.18 para. 36 (2020-11-01 through 2023-02-21, 260 tenders at 136 schools), applied here to opening dates. See also p.64 para. 81 on individual tender dates.",
    "match": {
     "buyer_code_prefixes": [
      "738",
@@ -25,7 +25,7 @@
      "740"
     ]
    },
-   "notes": "Gwangju schools now appear under the merged 전남광주통합특별시교육청. Codes 738-740 are the Gwangju east and west district offices, which cover middle schools: 555 of the 562 Gwangju tenders are middle schools. Most high schools sit directly under the merged office (code 714), which mixes Gwangju and Jeonnam and is excluded below, so high schools named in the decision (for example 대광여고) are not labelled. Table 12 of the decision lists the 260 tenders; they are not mapped to KONEPS keys yet, so case tenders here are rule-based.",
+   "notes": "Buyer codes 738–740 select a mainly middle-school sample (555 middle-school and 7 high-school tenders). Two 광주자동화설비공고 tenders meet the proxy rule. The merged office code 714 also covers Jeonnam and is excluded below. Table 12 (pp.22–43) lists 260 tenders including 대광여고. Tender-level mapping is incomplete: two 신창중 tenders meet the proxy rule although the school does not appear in table 12.",
    "respondents": [
     "엘리트학생복 광주서구점",
     "엘리트학생복남구점",
@@ -63,7 +63,7 @@
    "region": "Gumi",
    "from": "2019-07-01",
    "to": "2023-12-28",
-   "period_basis": "From about July 2019 to 2023-12-22, 48 schools in Gumi, Gimcheon and Chilgok (decision, para. 14). The end here is the opening date of the last case tender the decision names, 광평중 2024 (bids 2023-12-21 and 22, opened 2023-12-28; footnote 18, table 24 no. 23).",
+   "period_basis": "P.6 para. 14 and footnotes 5–6 describe about July 2019 to 2023-12-22 at 48 schools (22 high and 26 middle) in Gumi, Gimcheon and Chilgok. The analysis starts on July 1 and ends on the KONEPS opening date of 광평중 2024, 2023-12-28. P.24 footnote 18 identifies the last respondent bid. Table 24 starts on p.29 and names 광평중 in row 23 on p.30. KONEPS records the December 21–22 bids and the later opening.",
    "match": {
     "patterns": [
      "구미",
@@ -73,7 +73,7 @@
      "성남"
     ]
    },
-   "notes": "구미 is also a neighbourhood of Seongnam (Gyeonggi), whose 분당구미중학교 matches 구미, so Seongnam buyers are left out. High schools are listed under 경상북도교육청 and schools in Chilgok and Gimcheon under their own offices, without 구미 in the name, so the 48 schools of footnote 5 are matched by name as well (for example 상모고, 경북생활과학고). Schools with 구미 in the name that are not among the 48 (for example 산동중) fall in the region too. Case tenders are rule-based: tables 17-20 and 24 list schools and school years, not notice numbers.",
+   "notes": "The general 구미 text pattern and additional provincial and school-name patterns cover buyers such as 상모고 and 경북생활과학고. 성남 is excluded to distinguish 분당구미중. The rule extends beyond the decision's 48 schools: the one 산동중 row, outside the decision's scope (p.5 para. 10 and p.6 footnotes 5–6), contributes only to the period-after comparison. Tables 17–20 and 24 have yet to be mapped to individual tenders.",
    "respondents": [
     "주식회사 스쿨룩스 구미점",
     "아이비클럽 구미점",
@@ -90,13 +90,13 @@
    "region": "Ulsan 2022",
    "from": "2022-09-20",
    "to": "2022-10-05",
-   "period_basis": "2022 agreement: bids from 2022-09-20, tenders opened 2022-09-26/09-30/10-05 (table 5, table 7).",
+   "period_basis": "The analysis starts on 2022-09-20, when a non-respondent bid at 온산중 (p.9 table 7), and ends at the last opening on 2022-10-05 (p.7 table 5). The decision dates the conduct from the 옥동중 message on September 24 to the 신정중 bid on September 25 (p.17 paras. 37–38 and table 13).",
    "match": {
     "patterns": [
      "울산.*(온산중|옥동중|신정중)"
     ]
    },
-   "notes": "Case tenders = decision table 5 nos. 1-3 (온산중, 옥동중, 신정중), matched by school and opening date; winning prices match table 7. KONEPS lists the respondents as 아이비클럽공업탑점 and 스마트 공업탑점, so the respondent-name rule would find none. 2023 tenders at these schools: no collusion found (footnote 5).",
+   "notes": "Case tenders = decision table 5 nos. 1-3 (온산중, 옥동중, 신정중), matched by school and opening date; winning prices match table 7. KONEPS lists the respondents as 아이비클럽공업탑점 and 스마트 공업탑점, so the respondent-name rule would find none. Footnote 5 on p.7 concerns 온산중 and 옥동중 in 2023, where the investigation found no indication of collusion. P.16 paras. 31–36 report insufficient evidence of a separate agreement and implementation in 2023.",
    "respondents": [
     "아이비클럽울산남구점",
     "스마트 남구점"
@@ -114,13 +114,13 @@
    "region": "Ulsan 2024",
    "from": "2024-10-23",
    "to": "2024-11-12",
-   "period_basis": "2024 agreement: bids from 2024-10-23, tenders opened 2024-10-30/10-31/11-12 (table 5, table 7).",
+   "period_basis": "The 2024 agreement message was sent on October 23 and the last 온산고 bid was on November 4 (p.17 para. 38). The analysis uses October 23 through the last opening on November 12. The openings were October 30, October 31 and November 12 (p.7 table 5).",
    "match": {
     "patterns": [
      "울산.*(울산여자고|야음중|온산고)"
     ]
    },
-   "notes": "Case tenders = decision table 5 nos. 4-6 (울산여고, 야음중, 온산고); winning prices match table 7.",
+   "notes": "Case tenders = decision table 5 nos. 4-6 (울산여고, 야음중, 온산고); winning prices match table 7. For 야음중 the decision records that Ivy did not bid, some other bids were disqualified and Smart won alone (pp.7, 10, tables 5 and 7). The screen counts three positive amounts with qualifying KONEPS remarks. That count describes the API rows.",
    "respondents": [
     "아이비클럽울산남구점",
     "스마트 남구점"
@@ -145,7 +145,7 @@
      "경북식품과학마이스터|경북바이오마이스터"
     ]
    },
-   "notes": "Case tenders = all 29 rows of table 7 (4 schools: 경북식품과학마이스터고 with 신녕중 as one joint tender, 영천여고, 영천여중, 별빛중), matched by school, school year and bid amounts and dates. The joint tenders have no 영천 in the buyer or notice name. Row 3 (영천여중, school year 2019) prints 285,000 and 290,000 won; KONEPS has 295,000 and 298,000 with the same bid dates and rates (98.0% and 99.0%), so the decision amounts are taken as a transcription error. Other Yeongcheon schools (영천중, 영천고, 영천전자고 and others) are kept out of the comparison group.",
+   "notes": "Case tenders = all 29 rows of table 7 (4 schools: 경북식품과학마이스터고 with 신녕중 as one joint tender, 영천여고, 영천여중, 별빛중), matched by school, school year and bid amounts and dates. The joint tenders have no 영천 in the buyer or notice name. Row 3 (영천여중, school year 2019) prints 285,000 and 290,000 won; KONEPS has 295,000 and 298,000 with the same bid dates and rates (98.0% and 99.0%), so the mapping relies on the matching school, school year, dates and rates. The source of the amount discrepancy is unresolved. Other Yeongcheon schools (영천중, 영천고, 영천전자고 and others) are kept out of the comparison group.",
    "respondents": [
     "스마트 영천점",
     {
@@ -188,18 +188,18 @@
   {
    "decision": "의결2026-204",
    "decided": "2026-10-01",
-   "title": "용인시 처인구 소재 7개 중고등학교 발주 교복 학교주관구매 입찰 관련 4개 사업자의 부당한 공동행위에 대한 건",
+   "title": "용인시 처인구 소재 8개 중고등학교 발주 교복 학교주관 구매입찰 관련 4개 사업자의 부당한 공동행위에 대한 건",
    "region": "Yongin Cheoin 8 schools",
    "from": "2022-09-01",
    "to": "2025-10-20",
-   "period_basis": "Acts 1-3 (table 8): first tenders 2022-09-13/16, last case tender 용인중(2026) opened 2025-10-20 (the decision's end date 2025-10-17 is a bid date).",
+   "period_basis": "This opening-date window spans three agreements (p.11 para. 26, pp.11–12 table 8). It starts with a bid under agreement 1 on 2022-09-01 (p.40 para. 109 and p.41 table 36) and ends with the 용인중 opening on 2025-10-20. Smart bid on October 14. October 17 was the deadline for the tender in which Ivy and Elite participated by abstaining. P.42 para. 115 prints 2024 for that deadline, while table 38 gives 2025.",
    "match": {
     "patterns": [
      "용인.*(한숲중|영문중|포곡중|용인중학교)",
      "경기도교육청 (고림|포곡|덕영|태성)고"
     ]
    },
-   "notes": "Case tenders = table 8 rows opened with bids on KONEPS (11 of 15): 고림고·한숲중(2023), 영문중(2023), 포곡중·영문중(2024), 포곡고·한숲중·포곡중(2025), 한숲중·태성고·용인중(2026). Rows 4 포곡고(2024), 11 덕영고(2025), 13 덕영고(2026) failed with no or one bid and have no bid list. Row 7 덕영고(2024, 20231034437) failed because 쎈텐 bid without a proposal (para. 57); KONEPS shows it as 유찰 and the collector only takes tenders with status 개찰완료, so it is left out. 용인중(2026) was won against 유니크 처인, not a respondent (para. 78). Notice numbers given in the decision (20220730799, 20220817394, 20231031077, 20231034437, R25BK01052157) match. High schools sit under 경기도교육청 without 용인 in the name.",
+   "notes": "Case tenders = table 8 rows opened with bids on KONEPS (11 of 15): 고림고·한숲중(2023), 영문중(2023), 포곡중·영문중(2024), 포곡고·한숲중·포곡중(2025), 한숲중·태성고·용인중(2026). Rows 4 포곡고(2024), 11 덕영고(2025), 13 덕영고(2026) failed with no or one bid. Row 7 덕영고(2024, 20231034437) failed because 쎈텐 bid without a proposal (para. 57); KONEPS shows it as 유찰. All four failed rows are outside the 개찰완료 collection (see also p.19 footnotes 18–19). 용인중(2026) was won against 유니크 처인, not a respondent (para. 78). Notice numbers given in the decision (20220730799, 20220817394, 20221006172 (영문중, p.17 table 18), 20231031077, 20231034437, R25BK01052157) match. High schools sit under 경기도교육청 without 용인 in the name.",
    "respondents": [
     "ㅇㅇㅇ(스마트학생복 대표)",
     "ㅇㅇㅇ, ㅇㅇㅇ(쎈텐학생복 용인신갈점 공동대표)",
@@ -227,7 +227,7 @@
    "region": "Yongin Sangha",
    "from": "2025-08-20",
    "to": "2025-09-03",
-   "period_basis": "One tender: agreement 2025-08-20, opened 2025-09-03 (paras. 12, 14-16).",
+   "period_basis": "Agreement on 2025-08-20 (p.6 para. 12). Table 5 identifies the notice and the 2025-09-03 opening. P.10 para. 19 and table 13 record the 510,000 won cover bid and 500,000 won winning bid.",
    "match": {
     "patterns": [
      "용인.*상하중"
@@ -246,7 +246,7 @@
  "exclude_from_control": [
   {
    "id": "gwangju-jeonnam-mixed",
-   "reason": "Schools under the merged Gwangju-Jeonnam office (code 714) and names that still say 광주 but were not matched by code.",
+   "reason": "Among unassigned rows, code 714 (the merged Gwangju–Jeonnam office) or either of the two listed Gwangju strings triggers exclusion.",
    "buyer_code_prefixes": [
     "714"
    ],
@@ -258,7 +258,7 @@
   {
    "id": "ulsan",
    "decision": "의결2026-197",
-   "reason": "Ulsan schools other than the six case tenders' schools: the Nam-gu case district is not visible in buyer names.",
+   "reason": "The six case schools are in Ulsan's Nam-gu and Ulju areas (p.16 para. 32 and p.17 para. 40). Unassigned rows containing 울산 are excluded across the sample.",
    "patterns": [
     "울산"
    ]
@@ -266,7 +266,7 @@
   {
    "id": "gimcheon-chilgok",
    "decision": "의결2025-106",
-   "reason": "The Gumi case also covers Gimcheon and Chilgok schools. 석적고 (Chilgok) is listed under 경상북도교육청 without 칠곡 in the name.",
+   "reason": "The Gumi decision includes schools in Gimcheon and Chilgok (p.6 footnotes 5–6). Exclude remaining text matches for 김천, 칠곡 or 석적고. The KONEPS buyer for 석적고 lacks 칠곡.",
    "patterns": [
     "김천",
     "칠곡",
@@ -276,7 +276,7 @@
   {
    "id": "guri",
    "decision": "약식2025-022",
-   "reason": "Guri cases: 약식2025-022 (구리여고·수택고·다산한강중·와부고, 2023-08-29 to 09-13), 의결2022-131 (구리중·도농고, 2019), 의결2022-134 (덕소고, 2020); 장자중 is in 구리 but listed under the old 경기도남양주교육청 name.",
+   "reason": "Guri cases: 약식2025-022 (구리여고·수택고·다산한강중·와부고, 2023-08-29 to 09-13), 의결2022-131 (구리중·도농고, 2019), 의결2022-134 (덕소고, 2020); 장자중 is in 구리 but the KONEPS buyer is listed under the old 경기도남양주교육청 name.",
    "patterns": [
     "구리",
     "장자중",
@@ -299,7 +299,7 @@
   },
   {
    "id": "yongin-rest",
-   "reason": "Other Yongin schools: the rest of the Cheoin case district, the Sangha case district, and high schools under 경기도교육청 whose names lack 용인. (The 양지고 under 경기도교육청 is in Ansan and stays in the comparison group.)",
+   "reason": "Exclude remaining rows containing 용인 or matching the six high-school names in the provincial-office pattern. KONEPS lists the sampled 양지고 under 경기도교육청; this Ansan school stays in the comparison pool.",
    "patterns": [
     "용인",
     "경기도교육청 (상현|대지|풍덕|서천|처인|백암)고"
@@ -308,14 +308,14 @@
   {
    "id": "yeongcheon-rest",
    "decision": "의결2026-205",
-   "reason": "Yeongcheon schools outside the 4 case schools.",
+   "reason": "The listed tenders cover four purchasing units (p.6 footnote 5 and table 7). Exclude remaining rows containing 영천.",
    "patterns": [
     "영천"
    ]
   },
   {
    "id": "past-cases-cheongju-jeonju",
-   "reason": "Earlier school-uniform cases before the sample: 의결2018-357 (청주 27 schools, 2015), 의결2021-154 (전주 완산구 5 schools, 2017).",
+   "reason": "Earlier decisions concern 27 Cheongju schools in 2015 (의결2018-357 pp.4–5) and five Jeonju Wansan-gu schools in 2017 (의결2021-154 p.8 para. 22). The sampling policy excludes all dates matching either city string.",
    "patterns": [
     "청주",
     "전주"
@@ -323,7 +323,7 @@
   },
   {
    "id": "past-cases-seoul-namyangju",
-   "reason": "의결2022-132·133·135 (상계제일중·불암고·태랑중·상계중, 가운고; 2016-2017). Only the named schools are excluded, not the whole 상계 area.",
+   "reason": "의결2022-132·133·135 (상계제일중·불암고·태랑중·상계중, 가운고; 2016-2017). Only the named schools are excluded, not the whole 상계 area. 태랑중 is covered by the preceding capital-area-4-schools rule.",
    "patterns": [
     "상계제일중",
     "불암고",

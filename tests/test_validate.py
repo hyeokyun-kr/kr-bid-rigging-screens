@@ -1,10 +1,11 @@
 """Case labels, respondent matching and the two comparisons on made-up tenders."""
+import csv
 from pathlib import Path
 
 import pytest
 
 from bidscreens.validate import (build_rows, compare, label, list_problems, load_cases, match_names, norm,
-                                 respondents_bidding)
+                                 report_md, respondents_bidding)
 
 CASES = {
     "cases": [
@@ -144,8 +145,6 @@ def test_shipped_case_file_rules():
     corridor = dict(notice("황상초등학교", "2021-03-01"), bidNtceNm="황상초 학교 복도바닥 공사")
     assert label(cases, corridor)["excluded"] == "notice-name"
     assert all("tenders" in c for c in cases["cases"] if c["region"] not in ("Gwangju", "Gumi"))
-    for c in cases["cases"]:
-        assert all(c["from"] <= k[:4] + "-12-31" for k in c.get("tenders", []) if k[:2].isdigit())
     by = {c["decision"]: match_names(c) for c in cases["cases"]}
     assert respondents_bidding(by["의결2026-205"], [{"prcbdrNm": "엘리트 영천점(신)"}, {"prcbdrNm": "스마트영천점"}]) == 2
     assert by["의결2026-204"] == ["스마트", "쎈텐용인신갈점", "아이비클럽", "엘리트용인점"]   # 공동대표 handled
@@ -172,7 +171,9 @@ def test_tender_list_overrides_respondent_rule():
     assert by["A2"]["respondents_bidding"] == 2
     assert (by["C1"]["region"], by["C1"]["period"], by["C1"]["respondents_bidding"]) == ("Gamma", "in", 0)
     probs = list_problems(rows, LISTED)
-    assert probs == ["Alpha: A4 labelled region=Alpha period=before", "Alpha: ZZ not in the data"]
+    assert len(probs) == 2
+    assert "Alpha: A4" in probs[0] and "period=before" in probs[0]
+    assert probs[1] == "Alpha: ZZ not in the data"
 
 
 def test_notice_name_filter():
@@ -195,3 +196,123 @@ def test_compare_by_case_and_by_valid_bids():
     two, more = res["by_valid_bids"]
     assert (two["bids"], two["case_tenders"], two["control_tenders"]) == ("2", 2, 3)
     assert (more["bids"], more["case_tenders"], more["control_tenders"]) == ("3+", 0, 1)
+
+
+def test_all_shipped_list_keys_use_actual_opening_dates():
+    repo = Path(__file__).resolve().parents[1]
+    cases = load_cases(repo / "cases/school_uniform.json")
+    with (repo / "results/school_uniform/screens.csv").open(encoding="utf-8-sig") as f:
+        rows = {r["key"]: r for r in csv.DictReader(f)}
+    for case in cases["cases"]:
+        for key in case.get("tenders", []):
+            r = rows[key]  # Includes R25BK identifiers, which do not encode the opening date.
+            assert r["region"] == case["region"] and case["from"] <= r["opening_date"] <= case["to"]
+    gumi = next(c for c in cases["cases"] if c["region"] == "Gumi")
+    assert rows["20231220730|000|1|000"]["opening_date"] == gumi["to"]
+
+
+def test_list_boundaries_and_missing_opening_date():
+    days = ["2020-12-31 23:59", "2021-01-01 00:00", "2021-12-31 23:59", "2022-01-01 00:00", None]
+    keys = ["before", "start", "end", "after", "undated"]
+    case = dict(LISTED["cases"][0], tenders=keys)
+    spec = {"cases": [case]}
+    rec = [{"_key": key, "notice": dict(notice("알파", ""), opengDt=day), "bids": []}
+           for key, day in zip(keys, days)]
+    rows = build_rows(rec, spec)
+    assert [(r["period"], r["label_basis"], r["case_tender"]) for r in rows] == [
+        ("before", "", 0), ("in", "decision-list", 1), ("in", "decision-list", 1),
+        ("after", "", 0), ("unknown", "", 0)]
+    region = compare(rows)["regions"][0]
+    assert (region["tenders_in"], region["tenders_out"], region["tenders_before"], region["tenders_after"]) == (2, 2, 1, 1)
+    assert {t["screen"]: t for t in region["table"]}["n"]["n_b"] == 2
+    assert any("undated" in msg and "period=unknown" in msg for msg in list_problems(rows, spec))
+
+
+def test_duplicate_case_region_is_an_input_error_even_without_records():
+    spec = {"cases": [LISTED["cases"][0], dict(LISTED["cases"][1], region="Alpha")]}
+    with pytest.raises(ValueError, match="Alpha"):
+        build_rows([], spec)
+
+
+def test_two_groups_of_same_decision_keep_their_own_names():
+    alpha, coded = CASES["cases"]
+    spec = {"cases": [alpha, dict(coded, decision=alpha["decision"])]}
+    first = build_rows(records(), spec)[0]
+    assert (first["respondents_bidding"], first["case_tender"], first["label_basis"]) == (2, 1, "case-rule")
+
+
+def test_preempted_or_excluded_list_key_identifies_assignment():
+    alpha, gamma = LISTED["cases"]
+    gamma = dict(gamma, match={"patterns": ["알파", "감마"]}, tenders=["A1", "C1", "X1"],
+                 **{"from": "2020-01-01", "to": "2020-12-31"})
+    spec = dict(LISTED, cases=[dict(alpha, tenders=[]), gamma], exclude_from_control=CASES["exclude_from_control"])
+    rec = records()
+    rec[0]["notice"]["opengDt"] = "2020-12-31"
+    rec[4]["notice"]["bidNtceNm"] = "복도 공사"
+    rows = build_rows(rec, spec)
+    assert (rows[0]["region"], rows[0]["period"], rows[0]["case_tender"]) == ("Alpha", "before", 0)
+    msgs = list_problems(rows, spec)
+    assert len(msgs) == 3
+    assert all(part in msgs[0] for part in ("Gamma", "A1", "region=Alpha", "case=D-1", "period=before"))
+    assert "C1" in msgs[1] and "excluded=notice-name" in msgs[1]
+    assert "X1" in msgs[2] and "excluded=mixed" in msgs[2]
+
+
+def test_explicit_empty_list_and_prefix_priority():
+    alpha = dict(CASES["cases"][0], match={"buyer_code_prefixes": ["123"], "exclude_patterns": ["알파"]},
+                 tenders=[])
+    row = build_rows(records()[:1], {"cases": [alpha], "exclude_from_control": [{"id": "also", "patterns": ["알파"]}]})[0]
+    assert (row["region"], row["respondents_bidding"], row["label_basis"], row["case_tender"]) == ("Alpha", 2, "", 0)
+
+
+def test_raw_name_rows_and_missing_counts_in_strata():
+    rec = records()
+    rec[0]["bids"] = [dict(b, rmrk="규격서평가부적격") for b in bids(99, "가나다 알파점", "가나다 알파점")]
+    rows = build_rows(rec, CASES)
+    assert (rows[0]["n"], rows[0]["respondents_bidding"], rows[0]["label_basis"]) == (0, 2, "case-rule")
+    rows[4]["n"] = None
+    res = compare(rows)
+    assert (res["case_tenders"], res["control_tenders"]) == (2, 3)
+    n = next(t for t in res["other_regions"] if t["screen"] == "n")
+    assert (n["n_a"], n["n_b"]) == (2, 2)
+    assert [(b["case_tenders"], b["control_tenders"]) for b in res["by_valid_bids"]] == [(1, 2), (0, 0)]
+
+
+def test_case_years_fixed_controls_and_three_bid_auc():
+    rec = records()
+    rec.extend([{"_key": "P", "notice": notice("코드", "2020-05-10", "7380000"), "bids": bids(97, "사아자", "사아자", "갑")},
+                {"_key": "C", "notice": notice("기타", "2020-06-01"), "bids": bids(99, "갑", "을", "병")}])
+    rec[4]["bids"] = bids(96, "갑", "을", "병")
+    res = compare(build_rows(rec, CASES))
+    def winning(table):
+        return next(t for t in table if t["screen"] == "win_rate")
+    alpha, coded = res["by_case"]
+    assert (alpha["years"], alpha["control_tenders"]) == (["2021"], 3)
+    assert (coded["years"], coded["control_tenders"], winning(coded["table"])["auc"]) == (["2020"], 1, 0)
+    # Remove Alpha: 97 beats 96 and 94, loses to 98 and 99 across the pooled years.
+    without = winning(alpha["table_without"])
+    assert (without["n_a"], without["n_b"], without["auc"]) == (1, 4, 0.5)
+    more = winning(res["by_valid_bids"][1]["table"])
+    assert (more["n_a"], more["n_b"], more["auc"]) == (1, 2, 0.5)
+
+
+def test_wrong_region_diagnostic_even_when_key_is_positive_for_its_own_list():
+    alpha, gamma = LISTED["cases"]
+    spec = dict(LISTED, cases=[dict(alpha, tenders=["C1"]), dict(gamma, tenders=["C1"])])
+    rows = build_rows(records(), spec)
+    listed = next(r for r in rows if r["key"] == "C1")
+    assert (listed["case"], listed["label_basis"]) == ("D-3", "decision-list")
+    problem, = list_problems(rows, spec)
+    assert "Alpha: C1" in problem and "region=Gamma case=D-3 period=in" in problem
+
+
+def test_exclusion_report_with_or_without_subtotal():
+    spec = dict(CASES, notice_name_must_match="교복")
+    rec = records()
+    rec[0]["notice"]["bidNtceNm"] = "복도 공사"
+    result = compare(build_rows(rec, spec))
+    assert (result["excluded"], result["notice_name_excluded"]) == (2, 1)
+    assert "2 (1 by notice name, 1 by control rules)" in report_md(result, "sample", "screens", "2021-01-01")
+    del result["notice_name_excluded"]  # Previously published JSON has the combined total only.
+    md = report_md(result, "sample", "screens", "2021-01-01")
+    assert "notice-name filter or `exclude_from_control`: 2" in md and "by control rules" not in md

@@ -33,6 +33,7 @@ def test_screens_command_writes_csv_json_and_report(tmp_path, capsys):
 
     with (out / "screens.csv").open(encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
+    assert [r["label_basis"] for r in rows] == ["case-rule", "", ""]
     assert list(rows[0]) == COLUMNS
     assert [(r["key"], r["region"], r["period"], r["respondents_bidding"]) for r in rows] == \
         [("A1", "Alpha", "in", "2"), ("A2", "Alpha", "before", "2"), ("C1", "", "", "")]
