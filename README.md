@@ -15,7 +15,7 @@ Screens are simple statistics on the bids of each tender that tend to change whe
 
 The tool measures how often each screen ranks a positively labelled tender above a comparison tender in the direction predicted by the literature.
 
-## Current results (2026-12-11)
+## Current results (2026-12-14)
 
 The results cover 2,969 tenders. In the CSV, `case_tender=1` flags a positive and `label_basis` distinguishes `case-rule` (Gwangju and Gumi proxies) from `decision-list` (matches to the four other decisions). A blank basis means no positive label. [Case definitions](cases/school_uniform.json) · [Full tables](results/school_uniform/separation.md) · [Tender-level CSV](results/school_uniform/screens.csv)
 
@@ -61,6 +61,19 @@ The full report also includes the two Ulsan groups (3 list matches each) and Yon
 | D | 0.59 (0.53–0.65) | 0.37 (0.31–0.43) | 0.40 (0.28–0.52) | 0.50 (0.28–0.72) | 0.17 (0.05–0.30) |
 
 Yongin Cheoin has no observed tenders after its analysis period. All 30 Yeongcheon tenders fall inside its period, leaving no before or after comparison. Of these, 29 match the decision list.
+
+**4. Sensitivity to positive labels**
+
+| Sample | Winning bid rate | CV | Spread |
+| --- | ---: | ---: | ---: |
+| All (350 / 759) | 0.637 (0.601–0.673) | 0.565 (0.526–0.604) | 0.567 (0.528–0.606) |
+| List only (47 / 759) | 0.588 (0.511–0.665) | 0.546 (0.448–0.644) | 0.548 (0.451–0.646) |
+| Gwangju (143 / 433) | 0.401 (0.349–0.453) | 0.393 (0.338–0.449) | 0.393 (0.337–0.448) |
+| Gwangju minus two (141 / 433) | 0.399 (0.347–0.451) | 0.393 (0.337–0.448) | 0.392 (0.336–0.448) |
+
+The first column gives positive and comparison counts before missing values are dropped. Parentheses beside AUCs show 95% DeLong intervals. Restricting positives to 47 decision-list matches gives a winning-rate AUC of 0.588. Only 36 matches have CV and spread, and both intervals include 0.5. This restriction also changes the case mix, so the change cannot be attributed to labeling alone.
+
+All three Gwangju AUCs remain below 0.5 after omitting two Sinchang Middle School tenders we could not match to table 12 of decision 2026-043. This post-hoc check preserves the original labels. Intervals do not account for repeated tenders at the same school. Run `python3 -m bidscreens.sensitivity` from the repository root for each metric's usable counts and estimates.
 
 What this says so far:
 
